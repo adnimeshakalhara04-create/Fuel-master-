@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Fuel Master Pro SL</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #4361ee; --secondary: #3f37c9; --bg: #f8f9fa; --card: #ffffff; 
+            --text: #2d3436; --border: #e9ecef; --success: #00b894; --warning: #ff9f43;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #000000; --card: #1c1c1e; --text: #ffffff; --border: #333; }
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
+            background: var(--bg); color: var(--text); margin: 0; 
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(100px + env(safe-area-inset-bottom));
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .header { 
+            background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+            color: white; padding: 40px 20px 30px; 
+            border-radius: 0 0 40px 40px; text-align: center; 
+            box-shadow: 0 10px 30px rgba(67, 97, 238, 0.2);
+        }
+
+        .app-container { padding: 20px; max-width: 414px; margin: auto; }
+
+        .card { 
+            background: var(--card); border-radius: 28px; padding: 22px; 
+            border: 1px solid var(--border); margin-bottom: 18px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+        
+        label { display: block; font-size: 12px; font-weight: 700; color: #888; margin: 10px 0 6px 5px; text-transform: uppercase; }
+        
+        input, select { 
+            width: 100%; padding: 18px; border-radius: 18px; border: 1.5px solid var(--border); 
+            background: var(--bg); color: var(--text); font-size: 17px; 
+            box-sizing: border-box; outline: none; transition: 0.3s;
+            -webkit-appearance: none; /* Removes default Safari styles */
+        }
+
+        .btn-main { 
+            width: 100%; padding: 20px; background: var(--primary); color: white; border: none; 
+            border-radius: 20px; font-weight: 700; font-size: 18px; margin-top: 15px;
+            box-shadow: 0 8px 20px rgba(67, 97, 238, 0.3);
+        }
+
+        .btn-main:active { transform: scale(0.96); opacity: 0.9; }
+
+        /* Progress Bar for Service */
+        .progress-container { background: var(--border); height: 10px; border-radius: 5px; margin: 15px 0; overflow: hidden; }
+        .progress-bar { background: var(--success); height: 100%; width: 0%; transition: width 0.8s cubic-bezier(0.1, 0.7, 1.0, 0.1); }
+
+        /* Bottom Tab Bar */
+        .tab-bar { 
+            position: fixed; bottom: 0; width: 100%; 
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            display: flex; padding: 15px 0 calc(10px + env(safe-area-inset-bottom)); 
+            border-top: 0.5px solid var(--border); z-index: 1000;
+        }
+        @media (prefers-color-scheme: dark) { .tab-bar { background: rgba(28, 28, 30, 0.8); } }
+
+        .tab-item { color: #888; text-align: center; flex: 1; font-size: 11px; }
+        .tab-item.active { color: var(--primary); font-weight: 800; }
+        .tab-item i { display: block; font-size: 24px; margin-bottom: 5px; }
+
+        .section { display: none; }
+        .active-section { display: block; animation: iosSlideUp 0.4s ease-out; }
+        @keyframes iosSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .history-item { 
+            display: flex; justify-content: space-between; padding: 18px 0; 
+            border-bottom: 0.5px solid var(--border); 
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0; font-size: 28px;">Fuel Master</h2>
+    <p style="margin:8px 0 0; opacity:0.9; font-size:15px; font-weight:500;">ප්‍රමුඛතම වාහන සහායක</p>
+</div>
+
+<div class="app-container">
+    
+    <div id="mainSec" class="section active-section">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+                <span style="font-size:14px; font-weight:700">Maintenance</span>
+                <span id="serviceLeft" style="color:var(--primary); font-weight:800">-- KM</span>
+            </div>
+            <div class="progress-container"><div id="serviceBar" class="progress-bar"></div></div>
+            <button onclick="updateService()" style="background:none; border:none; color:var(--primary); font-size:12px; font-weight:600;">+ Update Service KM</button>
+        </div>
+
+        <div class="card" style="padding:15px">
+            <canvas id="expenseChart" height="150"></canvas>
+        </div>
+
+        <div class="card">
+            <label>වාහනය</label>
+            <select id="vSelect" onchange="haptic()"></select>
+            <label>දුර (KM)</label>
+            <input type="number" id="dist" inputmode="decimal" placeholder="0.0">
+            <label>මිල (LKR)</label>
+            <input type="number" id="price" inputmode="decimal">
+            <button class="btn-main" onclick="calculate()">ගණනය කරන්න</button>
+        </div>
+    </div>
+
+    <div id="labSec" class="section">
+        <div class="card">
+            <h3>Real-Time Efficiency</h3>
+            <label>ගිය දුර (KM)</label>
+            <input type="number" id="labDist" inputmode="decimal">
+            <label>වැයවූ ඉන්ධන (L)</label>
+            <input type="number" id="labFuel" inputmode="decimal">
+            <button class="btn-main" style="background:var(--success)" onclick="calcEff()">Update Efficiency</button>
+        </div>
+    </div>
+
+    <div id="histSec" class="section">
+        <div class="card">
+            <h3 style="margin-top:0">Recent History</h3>
+            <div id="hList" style="max-height: 400px; overflow-y: auto; -webkit-overflow-scrolling: touch;"></div>
+            <button onclick="clearAll()" style="width:100%; border:none; background:none; color:#ff4757; margin-top:25px; font-size:13px; font-weight:600;">Clear All Logs</button>
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <div class="tab-item active" onclick="tab('main', this)"><i class="fas fa-home"></i>Calculator</div>
+    <div class="tab-item" onclick="tab('lab', this)"><i class="fas fa-flask"></i>Efficiency</div>
+    <div class="tab-item" onclick="tab('hist', this)"><i class="fas fa-history"></i>History</div>
+</div>
+
+<script>
+    let vList = JSON.parse(localStorage.getItem('vList')) || [{n: "Alto", e: 18}, {n: "Bike", e: 45}];
+    let history = JSON.parse(localStorage.getItem('fHist')) || [];
+    let serviceLimit = localStorage.getItem('sLimit') || 5000;
+    let currentUsage = localStorage.getItem('cUsage') || 0;
+    let myChart;
+
+    window.onload = function() {
+        renderV(); renderH(); updateUI(); drawChart();
+        document.getElementById('price').value = localStorage.getItem('lastP') || 346;
+    };
+
+    function haptic() { if(window.navigator.vibrate) window.navigator.vibrate(10); }
+
+    function tab(t, el) {
+        haptic();
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active-section'));
+        document.querySelectorAll('.tab-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById(t + 'Sec').classList.add('active-section');
+    }
+
+    function renderV() {
+        document.getElementById('vSelect').innerHTML = vList.map(v => `<option value="${v.e}">${v.n} (${v.e} km/L)</option>`).join('');
+    }
+
+    function calculate() {
+        haptic();
+        const e = parseFloat(document.getElementById('vSelect').value);
+        const d = parseFloat(document.getElementById('dist').value);
+        const p = parseFloat(document.getElementById('price').value);
+
+        if(!d || !p) return;
+
+        const l = (d / e).toFixed(2);
+        const c = (l * p).toFixed(0);
+        
+        history.unshift({ date: new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short'}), cost: c, dist: d, fuel: l });
+        currentUsage = parseFloat(currentUsage) + d;
+        
+        localStorage.setItem('fHist', JSON.stringify(history));
+        localStorage.setItem('cUsage', currentUsage);
+        localStorage.setItem('lastP', p);
+
+        updateUI(); renderH(); updateChart();
+        alert(`Success!\nTotal Cost: Rs. ${parseFloat(c).toLocaleString()}`);
+    }
+
+    function updateUI() {
+        const left = serviceLimit - currentUsage;
+        const per = (currentUsage / serviceLimit) * 100;
+        document.getElementById('serviceLeft').innerText = (left > 0 ? Math.round(left) : 0) + " KM Left";
+        document.getElementById('serviceBar').style.width = Math.min(per, 100) + "%";
+        document.getElementById('serviceBar').style.background = per > 85 ? "var(--warning)" : "var(--success)";
+    }
+
+    function updateService() {
+        haptic();
+        let limit = prompt("Enter Next Service KM Limit:", "5000");
+        if(limit) {
+            currentUsage = 0; serviceLimit = limit;
+            localStorage.setItem('cUsage', 0); localStorage.setItem('sLimit', limit);
+            updateUI();
+        }
+    }
+
+    function calcEff() {
+        haptic();
+        const d = document.getElementById('labDist').value;
+        const f = document.getElementById('labFuel').value;
+        if(d && f) {
+            const res = (d / f).toFixed(1);
+            let vn = prompt("Update Efficiency (" + res + " km/L) to which vehicle?", vList[0].n);
+            let v = vList.find(x => x.n.toLowerCase() === vn.toLowerCase());
+            if(v) v.e = res; else vList.push({n: vn, e: res});
+            localStorage.setItem('vList', JSON.stringify(vList));
+            renderV(); alert("Updated Successfully!");
+        }
+    }
+
+    function drawChart() {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        const data = [...history].reverse().slice(-7);
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(h => h.date),
+                datasets: [{ 
+                    data: data.map(h => h.cost), 
+                    borderColor: '#4361ee', tension: 0.4, fill: true, 
+                    backgroundColor: 'rgba(67, 97, 238, 0.1)', pointRadius: 5, pointBackgroundColor: '#4361ee'
+                }]
+            },
+            options: { 
+                plugins: { legend: { display: false } }, 
+                scales: { y: { display: false }, x: { grid: { display: false } } } 
+            }
+        });
+    }
+
+    function updateChart() {
+        const data = [...history].reverse().slice(-7);
+        myChart.data.labels = data.map(h => h.date);
+        myChart.data.datasets[0].data = data.map(h => h.cost);
+        myChart.update();
+    }
+
+    function renderH() {
+        const list = document.getElementById('hList');
+        if(history.length === 0) { list.innerHTML = "<p style='text-align:center;color:#888;padding:20px;'>No logs found</p>"; return; }
+        list.innerHTML = history.map(h => `
+            <div class="history-item">
+                <div><b>${h.date}</b><br><small style="color:#888">${h.dist} km | ${h.fuel} L</small></div>
+                <div style="color:var(--success); font-weight:800">Rs ${parseInt(h.cost).toLocaleString()}</div>
+            </div>
+        `).join('');
+    }
+
+    function clearAll() { if(confirm("Are you sure? All data will be deleted.")) { localStorage.clear(); location.reload(); } }
+</script>
+</body>
+</html>
